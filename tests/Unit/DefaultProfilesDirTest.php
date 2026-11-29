@@ -90,7 +90,7 @@ final class DefaultProfilesDirTest extends TestCase
 
 
     /**
-     * Waits until no other test process uses the default folder, and makes the folder when it is missing.
+     * Waits until no other test process uses the default folder, and makes the folder private.
      *
      * @return resource The lock, held until it is released or the process ends.
      */
@@ -103,6 +103,9 @@ final class DefaultProfilesDirTest extends TestCase
         if (!is_dir($this->defaultFolder())) {
             mkdir($this->defaultFolder(), 0o700, true);
         }
+
+        // A folder left by an earlier test run or made by hand can be open to others, which the library refuses.
+        chmod($this->defaultFolder(), 0o700);
 
         return $lock;
     }

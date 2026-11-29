@@ -47,7 +47,8 @@ The library provides the following static methods:
 - `setProfilesDir(string $path)`: Sets the folder for the profile files. The default is `xhprof-trace/` in the system
   temp directory (`sys_get_temp_dir()`). Versions up to v1.0.29 used `/var/www/html/profiles/`; set that path to keep
   reading profiles saved there. On Linux other users share the temp directory, so the default folder is used only
-  when it belongs to the user PHP runs as, is not a symlink, and no other user can write in it; otherwise a warning
+  when it belongs to the user PHP runs as, is not a symlink, and no other user may read, write or enter it (mode
+  0700); otherwise a warning
   says so, and nothing is saved or read there. A folder you set is not checked.
 - `enableXhprof()`: Enables XHProf profiling.
 - `disableXhprof()`: Disables XHProf profiling and saves the profiling data to a file in the profiles folder. It

@@ -165,8 +165,7 @@ final class ProfileCaptureTest extends TestCase
     public function testDoesNotTrustAFolderThatIsASymlink(): void
     {
         mkdir($this->profilesDir . 'target');
-        // Others may read the folder but not write in it, which is enough, as with a folder made before 0700.
-        chmod($this->profilesDir . 'target', 0o755);
+        chmod($this->profilesDir . 'target', 0o700);
         symlink($this->profilesDir . 'target', $this->profilesDir . 'link');
 
         $isPrivateFolder = (new ReflectionClass(Trace::class))->getMethod('isPrivateFolder');
@@ -175,6 +174,10 @@ final class ProfileCaptureTest extends TestCase
             self::assertTrue($isPrivateFolder->invoke(null, $this->profilesDir . 'target/'));
             // The link could point anywhere, so a folder of this user is not enough.
             self::assertFalse($isPrivateFolder->invoke(null, $this->profilesDir . 'link/'));
+
+            // Any right for others is too much: here they can only enter it, and read a file whose name they know.
+            chmod($this->profilesDir . 'target', 0o701);
+            self::assertFalse($isPrivateFolder->invoke(null, $this->profilesDir . 'target/'));
         } finally {
             // removeDirectory() follows links, so the link goes first.
             unlink($this->profilesDir . 'link');

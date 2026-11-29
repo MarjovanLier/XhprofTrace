@@ -157,8 +157,8 @@ final class Trace
 
 
     /**
-     * Whether the folder is a real folder that belongs to the user this process runs as, and only that user
-     * can write in it.
+     * Whether the folder is a real folder that belongs to the user this process runs as, and no other user
+     * may read, write or enter it.
      */
     private static function isPrivateFolder(string $folder): bool
     {
@@ -179,7 +179,7 @@ final class Trace
             && !is_link($folder)
             && fileowner($folder) === $probeStat['uid']
             && $permissions !== false
-            && ($permissions & 0o022) === 0;
+            && ($permissions & 0o077) === 0;
     }
 
 
