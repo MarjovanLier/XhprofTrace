@@ -19,7 +19,7 @@ jobs:
 
     steps:
       # This step checks out a copy of your repository.
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
         id: checkout
@@ -32,17 +32,6 @@ jobs:
         with:
           php-version: ${{ matrix.php-versions }}
           extensions: ast, pcntl, xdebug, xhprof
-
-      # This step caches the Composer packages for faster execution.
-      - name: Cache Composer packages
-        id: composer-cache
-        if: steps.composer-validate.outcome == 'success'
-        uses: actions/cache@v3
-        with:
-          path: vendor
-          key: ${{ runner.os }}-php-${{ hashFiles('**/composer.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-php-
 
       # This step validates the composer.json and composer.lock files.
       - name: Validate composer.json and composer.lock
@@ -121,7 +110,7 @@ jobs:
     if: success()
     steps:
       # This step checks out a copy of your repository.
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
         id: checkout
@@ -164,7 +153,7 @@ jobs:
         id: comparison-link
         if: env.LATEST_TAG != '' && steps.push-tag.outcome == 'success'
         run: |
-          echo "COMPARISON_LINK=https://github.com/MarjovanLier/StringManipulation/compare/${LATEST_TAG}...${NEW_TAG}" >> $GITHUB_ENV
+          echo "COMPARISON_LINK=https://github.com/${{ github.repository }}/compare/${LATEST_TAG}...${NEW_TAG}" >> $GITHUB_ENV
 
       # This step gets the commit messages between the latest tag and the HEAD.
       - name: Get commit messages
@@ -183,16 +172,9 @@ jobs:
       - name: Create release
         id: create_release
         if: github.ref == 'refs/heads/main' && steps.get-commits.outcome == 'success'
-        uses: actions/create-release@v1
+        # actions/create-release is archived; the gh CLI on the runner does the same.
+        # NEW_TAG, GIT_LOG_OUTPUT and COMPARISON_LINK come from GITHUB_ENV, so commit text never becomes script code.
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tag_name: ${{ env.NEW_TAG }}
-          release_name: Release ${{ env.NEW_TAG }}
-          body: |
-            Changes included in this release:
-            ${{ env.GIT_LOG_OUTPUT }}
-
-            View changes: ${{ env.COMPARISON_LINK }}
-          draft: false
-          prerelease: false
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$NEW_TAG" --title "Release $NEW_TAG" --notes "$(printf 'Changes included in this release:\n%s\n\nView changes: %s\n' "$GIT_LOG_OUTPUT" "$COMPARISON_LINK")"

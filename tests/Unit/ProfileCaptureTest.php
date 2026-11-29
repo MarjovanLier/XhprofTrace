@@ -20,6 +20,7 @@ use ReflectionException;
 #[CoversMethod(Trace::class, 'createProfilesDir')]
 #[CoversMethod(Trace::class, 'disableXhprof')]
 #[CoversMethod(Trace::class, 'enableXhprof')]
+#[CoversMethod(Trace::class, 'isPrivateFolder')]
 #[CoversMethod(Trace::class, 'setProfilesDir')]
 final class ProfileCaptureTest extends TestCase
 {
@@ -115,6 +116,34 @@ final class ProfileCaptureTest extends TestCase
     /**
      * @throws JsonException
      */
+    public function testSavesAProfileWithANameThatIsNotUtf8(): void
+    {
+        // PHP accepts any byte above 0x7f in a function name; a file path in a profile key can hold the same bytes.
+        Trace::enableXhprof();
+        require __DIR__ . '/Fixture/not-utf8-function-name.php';
+        Trace::disableXhprof();
+
+        [$file] = $this->profileFiles($this->profilesDir);
+
+        /**
+         * @var array<string, array<string, int>> $profile
+         */
+        $profile = json_decode((string) file_get_contents($file), true, flags: JSON_THROW_ON_ERROR);
+
+        // The byte that is not UTF-8 is saved as the replacement character.
+        $calls = array_filter(
+            $profile,
+            static fn(string $key): bool => str_ends_with($key, "\\Fixture\\xhprofTraceCaf\u{FFFD}"),
+            ARRAY_FILTER_USE_KEY,
+        );
+
+        self::assertCount(1, $calls);
+    }
+
+
+    /**
+     * @throws JsonException
+     */
     public function testSavesIntoAFolderThatDoesNotExistYet(): void
     {
         $folder = $this->profilesDir . 'new/deeper/';
@@ -124,6 +153,35 @@ final class ProfileCaptureTest extends TestCase
         Trace::disableXhprof();
 
         self::assertCount(1, $this->profileFiles($folder));
+        // Only this user may open the folders it made, so other users cannot read the profiles.
+        self::assertSame(0o700, (int) fileperms($this->profilesDir . 'new') & 0o777);
+        self::assertSame(0o700, (int) fileperms($folder) & 0o777);
+    }
+
+
+    /**
+     * @throws ReflectionException
+     */
+    public function testDoesNotTrustAFolderThatIsASymlink(): void
+    {
+        mkdir($this->profilesDir . 'target');
+        chmod($this->profilesDir . 'target', 0o700);
+        symlink($this->profilesDir . 'target', $this->profilesDir . 'link');
+
+        $isPrivateFolder = (new ReflectionClass(Trace::class))->getMethod('isPrivateFolder');
+
+        try {
+            self::assertTrue($isPrivateFolder->invoke(null, $this->profilesDir . 'target/'));
+            // The link could point anywhere, so a folder of this user is not enough.
+            self::assertFalse($isPrivateFolder->invoke(null, $this->profilesDir . 'link/'));
+
+            // Any right for others is too much: here they can only enter it, and read a file whose name they know.
+            chmod($this->profilesDir . 'target', 0o701);
+            self::assertFalse($isPrivateFolder->invoke(null, $this->profilesDir . 'target/'));
+        } finally {
+            // removeDirectory() follows links, so the link goes first.
+            unlink($this->profilesDir . 'link');
+        }
     }
 
 
@@ -169,7 +227,7 @@ final class ProfileCaptureTest extends TestCase
 
         try {
             // The folder already exists, as when a second process created it a moment earlier.
-            (new ReflectionClass(Trace::class))->getMethod('createProfilesDir')->invoke(null);
+            (new ReflectionClass(Trace::class))->getMethod('createProfilesDir')->invoke(null, $this->profilesDir);
 
             // This one must still reach the handler above, so the method put back the handler it replaced.
             trigger_error('after', E_USER_WARNING);
