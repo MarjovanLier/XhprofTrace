@@ -342,13 +342,11 @@ return [
     // Alternately, you can pass in the full path to a PHP file with the plugin's implementation
     // (e.g. `'vendor/phan/phan/.phan/plugins/AlwaysReturnPlugin.php'`)
     //
-    // Every bundled plugin is on except five. DemoPlugin is an example, PhanSelfCheckPlugin is for Phan's own
+    // Every bundled plugin is on except four. DemoPlugin is an example, PhanSelfCheckPlugin is for Phan's own
     // code, and InvokePHPNativeSyntaxCheckPlugin runs php -l, which parallel-lint already runs on every file.
-    // Two contradict other tools at their strictest, so no code can satisfy both:
-    // - NumericalComparisonPlugin asks for == between numbers, which StrictLiteralComparisonPlugin reports
-    //   against a literal and phpstan-strict-rules forbids everywhere.
-    // - PossiblyStaticMethodPlugin asks for a private method that uses no $this to be static, and
-    //   Rector's LocallyCalledStaticMethodToNonStaticRector turns that same static method back.
+    // NumericalComparisonPlugin contradicts other tools at their strictest, so no code can satisfy both: it
+    // asks for == between numbers, which StrictLiteralComparisonPlugin reports against a literal and
+    // phpstan-strict-rules forbids everywhere.
     'plugins' => [
         'AddNeverReturnTypePlugin',
         'AlwaysReturnPlugin',
@@ -378,6 +376,7 @@ return [
         'PHPDocToRealTypesPlugin',
         'PHPUnitAssertionPlugin',
         'PHPUnitNotDeadCodePlugin',
+        'PossiblyStaticMethodPlugin',
         'PreferNamespaceUsePlugin',
         'PregRegexCheckerPlugin',
         'PrintfCheckerPlugin',

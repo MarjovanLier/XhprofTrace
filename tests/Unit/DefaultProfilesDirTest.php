@@ -46,6 +46,11 @@ final class DefaultProfilesDirTest extends TestCase
 {
     use TemporaryFolderTrait;
 
+    /**
+     * Where the default folder sits in the system temp directory, with a closing slash.
+     */
+    private const string DEFAULT_FOLDER_IN_TEMP = '/xhprof-trace/';
+
 
     /**
      * Checks that a Trace without a folder reads the default one.
@@ -60,9 +65,12 @@ final class DefaultProfilesDirTest extends TestCase
     {
         $lock = $this->lockDefaultFolder();
         $file = $this->writeProbeProfile();
+        $bufferedOutput = new BufferedOutput();
 
         try {
-            $this->assertStringContainsString('xhprofTraceDefaultFolderProbe', $this->renderReport());
+            new Trace()->displayReport($bufferedOutput);
+
+            $this->assertStringContainsString('xhprofTraceDefaultFolderProbe', $bufferedOutput->fetch());
         } finally {
             unlink($file);
             $lock->flock(LOCK_UN);
@@ -82,7 +90,7 @@ final class DefaultProfilesDirTest extends TestCase
     public function testSkipsADefaultFolderOthersCanWrite(): void
     {
         $lock = $this->lockDefaultFolder();
-        $folder = $this->defaultFolder();
+        $folder = sys_get_temp_dir() . self::DEFAULT_FOLDER_IN_TEMP;
         $file = $this->writeProbeProfile();
         $namesBefore = scandir($folder, SCANDIR_SORT_ASCENDING);
 
@@ -139,24 +147,16 @@ final class DefaultProfilesDirTest extends TestCase
         $lock = new SplFileObject(sys_get_temp_dir() . '/xhprof-trace-tests.lock', mode: 'c');
         $lock->flock(LOCK_EX);
 
-        $exists = is_dir($this->defaultFolder());
+        $folder = sys_get_temp_dir() . self::DEFAULT_FOLDER_IN_TEMP;
+        $exists = is_dir($folder);
 
         if (!$exists) {
-            mkdir($this->defaultFolder(), permissions: 0o700, recursive: true);
+            mkdir($folder, permissions: 0o700, recursive: true);
         }
 
-        chmod($this->defaultFolder(), permissions: 0o700);
+        chmod($folder, permissions: 0o700);
 
         return $lock;
-    }
-
-
-    /**
-     * Returns the default folder, with a closing slash.
-     */
-    private function defaultFolder(): string
-    {
-        return sys_get_temp_dir() . '/xhprof-trace/';
     }
 
 
@@ -165,29 +165,21 @@ final class DefaultProfilesDirTest extends TestCase
      *
      * @return string The path of the file.
      *
+     * @throws ExpectationFailedException When the file cannot be written.
      * @throws RandomException When no random bytes are available for the file name.
      */
     private function writeProbeProfile(): string
     {
-        $file = $this->defaultFolder() . time() . '.' . bin2hex(random_bytes(length: 8)) . '.application.json';
+        $file = sys_get_temp_dir() . self::DEFAULT_FOLDER_IN_TEMP . time() . '.' . bin2hex(random_bytes(length: 8))
+            . '.application.json';
 
-        file_put_contents(
+        $written = file_put_contents(
             $file,
             data: '{"main()==>xhprofTraceDefaultFolderProbe": {"ct": 1, "wt": 1, "cpu": 1, "mu": 1, "pmu": 1}}',
         );
+        // Without this check, a probe that was never written fails the report test with no hint at the cause.
+        $this->assertNotFalse($written);
 
         return $file;
-    }
-
-
-    /**
-     * Renders the report of the default folder.
-     */
-    private function renderReport(): string
-    {
-        $bufferedOutput = new BufferedOutput();
-        new Trace()->displayReport($bufferedOutput);
-
-        return $bufferedOutput->fetch();
     }
 }

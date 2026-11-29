@@ -27,9 +27,9 @@ return RectorConfig::configure()
         SetList::RECTOR_PRESET,
         SetList::TYPE_DECLARATION,
         SetList::TYPE_DECLARATION_DOCBLOCKS,
-        $phpunitSets . 'phpunit-code-quality.php',
-        $phpunitSets . 'phpunit-mock-to-stub.php',
-        $phpunitSets . 'phpunit-narrow-asserts.php',
+        "{$phpunitSets}phpunit-code-quality.php",
+        "{$phpunitSets}phpunit-mock-to-stub.php",
+        "{$phpunitSets}phpunit-narrow-asserts.php",
     ])
     ->withComposerBased(phpunit: true)
     ->withAttributesSets(phpunit: true)
