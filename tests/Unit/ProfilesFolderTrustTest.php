@@ -51,15 +51,13 @@ final class ProfilesFolderTrustTest extends TestCase
         chmod($target, permissions: 0o700);
         symlink($target, "{$this->folder()->path()}link");
 
-        $isPrivate = $this->privateMethod('isPrivate');
-
-        $this->assertTrue($isPrivate->invoke(new ProfilesFolder($target)));
+        $this->assertPrivateMethodReturns(expected: true, method: 'isPrivate', subfolder: 'target');
         // The link could point anywhere, so a folder of this user is not enough.
-        $this->assertFalse($isPrivate->invoke(new ProfilesFolder("{$this->folder()->path()}link")));
+        $this->assertPrivateMethodReturns(expected: false, method: 'isPrivate', subfolder: 'link');
 
         // Any right for others is too much: here they can only enter it, and read a file whose name they know.
         chmod($target, permissions: 0o701);
-        $this->assertFalse($isPrivate->invoke(new ProfilesFolder($target)));
+        $this->assertPrivateMethodReturns(expected: false, method: 'isPrivate', subfolder: 'target');
     }
 
 
@@ -74,8 +72,8 @@ final class ProfilesFolderTrustTest extends TestCase
     #[Test]
     public function testIgnoresAFolderAnotherProcessJustMade(): void
     {
-        $create = $this->privateMethod('create');
-        $profilesFolder = new ProfilesFolder($this->folder()->path());
+        // The folder exists before create() runs, as if another process had just made it.
+        $this->assertDirectoryExists($this->folder()->path());
 
         $warnings = [];
         set_error_handler(static function (int $level, string $message) use (&$warnings): true {
@@ -86,7 +84,7 @@ final class ProfilesFolderTrustTest extends TestCase
         error_clear_last();
 
         try {
-            $this->assertTrue($create->invoke($profilesFolder));
+            $this->assertPrivateMethodReturns(expected: true, method: 'create', subfolder: '');
 
             // This one must still reach the handler above, so create() put back the handler it replaced.
             trigger_error('after', E_USER_WARNING);
@@ -101,14 +99,22 @@ final class ProfilesFolderTrustTest extends TestCase
 
 
     /**
-     * Returns a private method of ProfilesFolder.
+     * Checks what a private method of a ProfilesFolder returns for a subfolder of the folder of this test
+     * ('' for the folder itself).
      *
      * The name is a parameter, so no tool can prove the method exists and the exception stays declared.
      *
+     * @throws ExpectationFailedException When the method returns something else.
+     * @throws RandomException When the folder cannot be named.
      * @throws ReflectionException When the method does not exist.
+     * @throws RuntimeException When the folder cannot be created.
      */
-    private function privateMethod(string $name): ReflectionMethod
+    private function assertPrivateMethodReturns(bool $expected, string $method, string $subfolder): void
     {
-        return new ReflectionMethod(ProfilesFolder::class, $name);
+        $this->assertSame(
+            $expected,
+            new ReflectionMethod(ProfilesFolder::class, $method)
+                ->invoke(new ProfilesFolder($this->folder()->path() . $subfolder)),
+        );
     }
 }

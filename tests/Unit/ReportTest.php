@@ -95,8 +95,8 @@ final class ReportTest extends TestCase
     #[Test]
     public function testSumsEveryRunWithHottestFunctionLast(): void
     {
-        $this->saveProfile($this->folder()->path(), self::FIRST_RUN);
-        $this->saveProfile($this->folder()->path(), self::SECOND_RUN);
+        $this->saveProfile('', self::FIRST_RUN);
+        $this->saveProfile('', self::SECOND_RUN);
 
         $this->assertSame(
             [
@@ -106,7 +106,7 @@ final class ReportTest extends TestCase
                 ['main()', '2', '25.00', '4.50', '6.00', '8.0', '2'],
                 ['query', '3', '17.00', '9.90', '0.90', '1.5', '2'],
             ],
-            $this->renderReport($this->folder()->path()),
+            $this->renderReport(''),
         );
     }
 
@@ -121,7 +121,7 @@ final class ReportTest extends TestCase
     #[Test]
     public function testReadsOnlyProfileFilesThatHoldData(): void
     {
-        $this->saveProfile($this->folder()->path(), self::SECOND_RUN);
+        $this->saveProfile('', self::SECOND_RUN);
         // Saved by an older version for a disable without an enable.
         $this->writeFile('1792832674.bbbbbbbbbbbbbbbb.application.json', 'null');
         // Cut off mid-write.
@@ -146,7 +146,7 @@ final class ReportTest extends TestCase
                 ['43', '1', '0.01', '0.01', '0.01', '0.1', '1'],
                 ...self::SECOND_RUN_ROWS,
             ],
-            $this->renderReport($this->folder()->path()),
+            $this->renderReport(''),
         );
     }
 
@@ -162,11 +162,11 @@ final class ReportTest extends TestCase
     public function testReadsAFolderWithBracketsInItsName(): void
     {
         // A pattern search would read "[1]" as "the character 1" and find nothing.
-        $this->saveProfile("{$this->folder()->path()}run[1]", self::SECOND_RUN);
+        $this->saveProfile('run[1]', self::SECOND_RUN);
 
         $this->assertSame(
             [self::HEADER, ...self::SECOND_RUN_ROWS],
-            $this->renderReport("{$this->folder()->path()}run[1]"),
+            $this->renderReport('run[1]'),
         );
     }
 
@@ -183,11 +183,11 @@ final class ReportTest extends TestCase
     {
         // A folder the caller set is the caller's choice.
         chmod($this->folder()->path(), permissions: 0o777);
-        $this->saveProfile($this->folder()->path(), self::SECOND_RUN);
+        $this->saveProfile('', self::SECOND_RUN);
 
         $this->assertSame(
             [self::HEADER, ...self::SECOND_RUN_ROWS],
-            $this->renderReport($this->folder()->path()),
+            $this->renderReport(''),
         );
     }
 
@@ -202,20 +202,24 @@ final class ReportTest extends TestCase
     #[Test]
     public function testShowsOnlyTheHeaderWithoutProfiles(): void
     {
-        $this->assertSame([self::HEADER], $this->renderReport($this->folder()->path()));
-        $this->assertSame([self::HEADER], $this->renderReport("{$this->folder()->path()}missing"));
+        $this->assertSame([self::HEADER], $this->renderReport(''));
+        $this->assertSame([self::HEADER], $this->renderReport('missing'));
     }
 
 
     /**
-     * Renders the report of a folder and returns the cells of each table row, the header first.
+     * Renders the report of a subfolder of the folder of this test ('' for the folder itself) and returns
+     * the cells of each table row, the header first.
      *
      * @return list<list<string>>
+     *
+     * @throws RandomException When the folder cannot be named.
+     * @throws RuntimeException When the folder cannot be created.
      */
-    private function renderReport(string $profilesDir): array
+    private function renderReport(string $subfolder): array
     {
         $bufferedOutput = new BufferedOutput();
-        new Trace($profilesDir)->displayReport($bufferedOutput);
+        new Trace($this->folder()->path() . $subfolder)->displayReport($bufferedOutput);
 
         // Border lines start with "+"; header and data lines start with "|".
         $lines = array_filter(
@@ -237,15 +241,17 @@ final class ReportTest extends TestCase
 
 
     /**
-     * Saves a profile in a folder, the way disable() does.
+     * Saves a profile in a subfolder of the folder of this test ('' for the folder itself), the way
+     * disable() does.
      *
      * @param array<string, array{ct: int, wt: int, cpu: int, mu: int, pmu: int}> $profile
      *
-     * @throws RandomException When no random bytes are available for the file name.
+     * @throws RandomException When no random bytes are available for the folder or file name.
+     * @throws RuntimeException When the folder cannot be created.
      */
-    private function saveProfile(string $folder, array $profile): void
+    private function saveProfile(string $subfolder, array $profile): void
     {
-        new ProfilesFolder($folder)->save($profile);
+        new ProfilesFolder($this->folder()->path() . $subfolder)->save($profile);
     }
 
 

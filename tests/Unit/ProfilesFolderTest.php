@@ -60,7 +60,7 @@ final class ProfilesFolderTest extends TestCase
 
         new ProfilesFolder($folder)->save(['main()' => self::CALL]);
 
-        $this->assertCount(1, $this->jsonFiles($folder));
+        $this->assertCount(1, $this->jsonFiles('new/deeper/'));
         // Only this user may open the folders it made, so other users cannot read the profiles.
         $this->assertSame(0o700, (int) fileperms("{$this->folder()->path()}new") & 0o777);
         $this->assertSame(0o700, (int) fileperms($folder) & 0o777);
@@ -81,7 +81,7 @@ final class ProfilesFolderTest extends TestCase
     {
         new ProfilesFolder(rtrim($this->folder()->path(), characters: '/'))->save(['main()' => self::CALL]);
 
-        $this->assertCount(1, $this->jsonFiles($this->folder()->path()));
+        $this->assertCount(1, $this->jsonFiles(''));
     }
 
 
@@ -97,11 +97,12 @@ final class ProfilesFolderTest extends TestCase
     #[Test]
     public function testEmptyPathMeansTheWorkingDirectory(): void
     {
-        $workingDirectory = "{$this->folder()->path()}cwd/";
+        // The first use of the folder of this test makes its cwd/ subfolder the working directory.
+        $this->assertSame([], $this->jsonFiles('cwd/'));
 
         new ProfilesFolder('')->save(['main()' => self::CALL]);
 
-        $this->assertCount(1, $this->jsonFiles($workingDirectory));
+        $this->assertCount(1, $this->jsonFiles('cwd/'));
     }
 
 
@@ -204,13 +205,16 @@ final class ProfilesFolderTest extends TestCase
 
 
     /**
-     * Lists the JSON files in a folder.
+     * Lists the JSON files in a subfolder of the folder of this test ('' for the folder itself).
      *
      * @return list<string>
+     *
+     * @throws RandomException When the folder cannot be named.
+     * @throws RuntimeException When the folder cannot be created.
      */
-    private function jsonFiles(string $folder): array
+    private function jsonFiles(string $subfolder): array
     {
-        $files = glob("{$folder}*.json", GLOB_NOSORT);
+        $files = glob("{$this->folder()->path()}{$subfolder}*.json", GLOB_NOSORT);
 
         if ($files === false) {
             return [];
