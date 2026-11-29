@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarjovanLier\XhprofTrace;
 
-use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\ExpectationFailedException;
@@ -35,6 +34,8 @@ use const PHP_EOL;
 #[CoversClass(Report::class)]
 final class ReportTest extends TestCase
 {
+    use TemporaryFolderTrait;
+
     /**
      * The column titles the report prints.
      */
@@ -82,21 +83,6 @@ final class ReportTest extends TestCase
         ['main()', '1', '15.00', '3.00', '1.50', '1.0', '1'],
         ['query', '2', '12.00', '9.00', '0.50', '1.0', '1'],
     ];
-
-    /**
-     * The folder of this test, made on first use.
-     */
-    private ?TemporaryFolder $temporaryFolder = null;
-
-
-    /**
-     * Removes the folder of this test.
-     */
-    #[Override]
-    protected function tearDown(): void
-    {
-        $this->temporaryFolder?->remove();
-    }
 
 
     /**
@@ -218,18 +204,6 @@ final class ReportTest extends TestCase
     {
         $this->assertSame([self::HEADER], $this->renderReport($this->folder()->path()));
         $this->assertSame([self::HEADER], $this->renderReport("{$this->folder()->path()}missing"));
-    }
-
-
-    /**
-     * Returns the folder of this test, and makes it on first use.
-     *
-     * @throws RandomException When the folder cannot be named.
-     * @throws RuntimeException When the folder cannot be created.
-     */
-    private function folder(): TemporaryFolder
-    {
-        return $this->temporaryFolder ??= new TemporaryFolder();
     }
 
 

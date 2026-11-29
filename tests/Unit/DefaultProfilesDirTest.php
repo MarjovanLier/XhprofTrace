@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarjovanLier\XhprofTrace;
 
 use LogicException;
-use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\ExpectationFailedException;
@@ -45,20 +44,7 @@ use const SCANDIR_SORT_ASCENDING;
 #[CoversClass(Report::class)]
 final class DefaultProfilesDirTest extends TestCase
 {
-    /**
-     * A folder of this test that serves as the working directory, made on first use.
-     */
-    private ?TemporaryFolder $temporaryFolder = null;
-
-
-    /**
-     * Restores the working directory and removes the folder of this test.
-     */
-    #[Override]
-    protected function tearDown(): void
-    {
-        $this->temporaryFolder?->remove();
-    }
+    use TemporaryFolderTrait;
 
 
     /**
