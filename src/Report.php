@@ -9,6 +9,8 @@ use Symfony\Component\Console\Helper\Table;
 use Symfony\Component\Console\Output\OutputInterface;
 
 use function array_filter;
+use function array_key_exists;
+use function array_reduce;
 use function file_get_contents;
 use function is_array;
 use function is_file;
@@ -102,21 +104,18 @@ final readonly class Report
      */
     private function totals(): array
     {
-        $totals = [];
-
-        foreach ($this->files as $file) {
-            foreach ($this->totalsOfFile($file) as $name => $row) {
-                $total = $totals[$name] ?? $this->emptyTotal();
-                $totals[$name] = [
-                    'ct' => $total['ct'] + $row['ct'],
-                    'wt' => $total['wt'] + $row['wt'],
-                    'excl_wt' => $total['excl_wt'] + $row['excl_wt'],
-                    'excl_cpu' => $total['excl_cpu'] + $row['excl_cpu'],
-                    'excl_mu' => $total['excl_mu'] + $row['excl_mu'],
-                    'runs' => $total['runs'] + 1,
-                ];
-            }
-        }
+        // The helpers keep no state, so they are static. Rector keeps a private static method static only
+        // when a static method or a static closure calls it, as this closure does.
+        $totals = array_reduce(
+            $this->files,
+            /**
+             * @param array<string, array{ct: int, wt: int, excl_wt: int, excl_cpu: int, excl_mu: int, runs: int}> $totals
+             *
+             * @return array<string, array{ct: int, wt: int, excl_wt: int, excl_cpu: int, excl_mu: int, runs: int}>
+             */
+            static fn(array $totals, string $file): array => self::withFileTotals($totals, self::totalsOfFile($file)),
+            initial: [],
+        );
 
         // The hottest functions end up last, just above the prompt.
         uasort(
@@ -133,11 +132,43 @@ final readonly class Report
 
 
     /**
+     * Adds the totals of one profile to the totals of the profiles before it.
+     *
+     * @param array<string, array{ct: int, wt: int, excl_wt: int, excl_cpu: int, excl_mu: int, runs: int}> $totals
+     * @param array<string, array{ct: int, wt: int, excl_wt: int, excl_cpu: int, excl_mu: int}> $fileTotals
+     *
+     * @return array<string, array{ct: int, wt: int, excl_wt: int, excl_cpu: int, excl_mu: int, runs: int}>
+     */
+    private static function withFileTotals(array $totals, array $fileTotals): array
+    {
+        foreach ($fileTotals as $name => $row) {
+            if (!array_key_exists($name, $totals)) {
+                $totals[$name] = $row + ['runs' => 1];
+
+                continue;
+            }
+
+            $total = $totals[$name];
+            $totals[$name] = [
+                'ct' => $total['ct'] + $row['ct'],
+                'wt' => $total['wt'] + $row['wt'],
+                'excl_wt' => $total['excl_wt'] + $row['excl_wt'],
+                'excl_cpu' => $total['excl_cpu'] + $row['excl_cpu'],
+                'excl_mu' => $total['excl_mu'] + $row['excl_mu'],
+                'runs' => $total['runs'] + 1,
+            ];
+        }
+
+        return $totals;
+    }
+
+
+    /**
      * Reads one profile file and totals it per function.
      *
      * @return array<string, array{ct: int, wt: int, excl_wt: int, excl_cpu: int, excl_mu: int}>
      */
-    private function totalsOfFile(string $file): array
+    private static function totalsOfFile(string $file): array
     {
         $isFile = is_file($file);
 
@@ -152,7 +183,7 @@ final readonly class Report
         }
 
         try {
-            return $this->totalsPerFunction(json_decode($contents, associative: true, flags: JSON_THROW_ON_ERROR));
+            return self::totalsPerFunction(json_decode($contents, associative: true, flags: JSON_THROW_ON_ERROR));
         } catch (JsonException) {
             // A file cut off mid-write cannot be decoded and has nothing to report.
             return [];
@@ -172,7 +203,7 @@ final readonly class Report
      *
      * @return array<string, array{ct: int, wt: int, excl_wt: int, excl_cpu: int, excl_mu: int}>
      */
-    private function totalsPerFunction(mixed $profile): array
+    private static function totalsPerFunction(mixed $profile): array
     {
         if (!is_array($profile)) {
             return [];
@@ -187,18 +218,18 @@ final readonly class Report
             $pair = (string) $key;
             $separator = strpos($pair, self::CALL_SEPARATOR);
             $callee = $separator === false ? $pair : substr($pair, $separator + strlen(self::CALL_SEPARATOR));
-            $report[$callee] = $this->withCall($report[$callee] ?? $this->emptyRow(), $call);
+            $report[$callee] = self::withCall($report[$callee] ?? self::emptyRow(), $call);
 
             if ($separator === false) {
                 continue;
             }
 
             $caller = substr($pair, offset: 0, length: $separator);
-            $report[$caller] = $this->withoutCall($report[$caller] ?? $this->emptyRow(), $call);
+            $report[$caller] = self::withoutCall($report[$caller] ?? self::emptyRow(), $call);
         }
 
         // Excluded functions are dropped only now, so their time is still taken off their callers.
-        return array_filter($report, $this->isReported(...), ARRAY_FILTER_USE_KEY);
+        return array_filter($report, self::isReported(...), ARRAY_FILTER_USE_KEY);
     }
 
 
@@ -207,20 +238,9 @@ final readonly class Report
      *
      * @return array{ct: int, wt: int, excl_wt: int, excl_cpu: int, excl_mu: int}
      */
-    private function emptyRow(): array
+    private static function emptyRow(): array
     {
         return ['ct' => 0, 'wt' => 0, 'excl_wt' => 0, 'excl_cpu' => 0, 'excl_mu' => 0];
-    }
-
-
-    /**
-     * Returns the totals of a function over all profiles before any profile is counted.
-     *
-     * @return array{ct: int, wt: int, excl_wt: int, excl_cpu: int, excl_mu: int, runs: int}
-     */
-    private function emptyTotal(): array
-    {
-        return [...$this->emptyRow(), 'runs' => 0];
     }
 
 
@@ -232,7 +252,7 @@ final readonly class Report
      *
      * @return array{ct: int, wt: int, excl_wt: int, excl_cpu: int, excl_mu: int}
      */
-    private function withCall(array $row, array $call): array
+    private static function withCall(array $row, array $call): array
     {
         return [
             'ct' => $row['ct'] + $call['ct'],
@@ -252,7 +272,7 @@ final readonly class Report
      *
      * @return array{ct: int, wt: int, excl_wt: int, excl_cpu: int, excl_mu: int}
      */
-    private function withoutCall(array $row, array $call): array
+    private static function withoutCall(array $row, array $call): array
     {
         return [
             'ct' => $row['ct'],
@@ -267,7 +287,7 @@ final readonly class Report
     /**
      * Whether a function appears in the report, which leaves out the classes of EXCLUDED_PREFIXES.
      */
-    private function isReported(string $functionName): bool
+    private static function isReported(string $functionName): bool
     {
         $prefixes = array_filter(
             self::EXCLUDED_PREFIXES,
