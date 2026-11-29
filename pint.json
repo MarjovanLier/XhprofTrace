@@ -1,3 +1,10 @@
 {
-  "preset": "per"
+  "preset": "per",
+  "rules": {
+    "@PER-CS3x0": true,
+    "@PER-CS3x0:risky": true,
+    "@PHP8x4Migration": true,
+    "@PHP8x4Migration:risky": true,
+    "@PHPUnit11x0Migration:risky": true
+  }
 }
