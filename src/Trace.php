@@ -45,9 +45,9 @@ final class Trace
     private const PROFILE_FILE_SUFFIX = '.application.json';
 
     /**
-     * Directory where profile data files are stored.
+     * Directory where profile data files are stored; null until setProfilesDir() is called.
      */
-    private static string $profilesDir = '/var/www/html/profiles/';
+    private static ?string $profilesDir = null;
 
 
     /**
@@ -105,13 +105,28 @@ final class Trace
             return;
         }
 
-        if (!is_dir(self::$profilesDir)) {
-            self::createProfilesDir();
+        $profilesDir = self::profilesDir();
+
+        if (!is_dir($profilesDir)) {
+            self::createProfilesDir($profilesDir);
         }
 
         // The random part keeps two runs in the same second from writing to the same file.
-        $filename = self::$profilesDir . time() . '.' . bin2hex(random_bytes(8)) . self::PROFILE_FILE_SUFFIX;
-        file_put_contents($filename, json_encode($profile, JSON_THROW_ON_ERROR));
+        $filename = $profilesDir . time() . '.' . bin2hex(random_bytes(8)) . self::PROFILE_FILE_SUFFIX;
+        // Keys hold function names and file paths, which can contain bytes that are not UTF-8;
+        // without the substitute flag one such byte throws in the application being profiled.
+        file_put_contents($filename, json_encode($profile, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE));
+    }
+
+
+    /**
+     * Returns the folder set with setProfilesDir(), or a folder in the system temp directory.
+     *
+     * The default stays out of the web root, so a web server does not serve the profiles.
+     */
+    private static function profilesDir(): string
+    {
+        return self::$profilesDir ?? sys_get_temp_dir() . '/xhprof-trace/';
     }
 
 
@@ -122,10 +137,10 @@ final class Trace
      * "File exists" warning from mkdir(), which frameworks often turn into an exception; that warning alone
      * is ignored. Any other failure, such as a denied permission, still reaches PHP's own error handler.
      */
-    private static function createProfilesDir(): void
+    private static function createProfilesDir(string $profilesDir): void
     {
-        set_error_handler(static fn(): bool => is_dir(self::$profilesDir));
-        mkdir(self::$profilesDir, recursive: true);
+        set_error_handler(static fn(): bool => is_dir($profilesDir));
+        mkdir($profilesDir, recursive: true);
         restore_error_handler();
     }
 
@@ -185,10 +200,24 @@ final class Trace
      */
     private static function getAllProfileFiles(): array
     {
-        // Other JSON files in the same folder (a composer.json, say) are not profiles.
-        $files = glob(self::$profilesDir . '*' . self::PROFILE_FILE_SUFFIX, GLOB_NOSORT);
+        $profilesDir = self::profilesDir();
 
-        return is_array($files) ? $files : [];
+        if (!is_dir($profilesDir)) {
+            return [];
+        }
+
+        // A list and a name check instead of glob(), which reads "[" or "*" in the folder path as a pattern.
+        $names = scandir($profilesDir);
+        $files = [];
+
+        foreach (is_array($names) ? $names : [] as $name) {
+            // Other JSON files in the same folder (a composer.json, say) are not profiles.
+            if (str_ends_with($name, self::PROFILE_FILE_SUFFIX)) {
+                $files[] = $profilesDir . $name;
+            }
+        }
+
+        return $files;
     }
 
 

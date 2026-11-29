@@ -44,7 +44,9 @@ Trace::displayReportCLI();
 
 The library provides the following static methods:
 
-- `setProfilesDir(string $path)`: Sets the folder for the profile files. The default is `/var/www/html/profiles/`.
+- `setProfilesDir(string $path)`: Sets the folder for the profile files. The default is `xhprof-trace/` in the system
+  temp directory (`sys_get_temp_dir()`). Versions up to v1.0.29 used `/var/www/html/profiles/`; set that path to keep
+  reading profiles saved there.
 - `enableXhprof()`: Enables XHProf profiling.
 - `disableXhprof()`: Disables XHProf profiling and saves the profiling data to a file in the profiles folder. It
   creates the folder when it does not exist, and saves nothing when profiling was not enabled.

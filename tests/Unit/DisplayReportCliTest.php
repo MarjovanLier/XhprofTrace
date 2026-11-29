@@ -132,6 +132,32 @@ final class DisplayReportCliTest extends TestCase
     }
 
 
+    /**
+     * @throws JsonException
+     */
+    public function testReadsAFolderWithBracketsInItsName(): void
+    {
+        // A pattern search would read "[1]" as "the character 1" and find nothing.
+        mkdir($this->profilesDir . 'run[1]/');
+        Trace::setProfilesDir($this->profilesDir . 'run[1]');
+        $this->writeProfile('run[1]/1792832673.aaaaaaaaaaaaaaaa.application.json', self::SECOND_RUN);
+
+        try {
+            self::assertSame(
+                [
+                    self::HEADER,
+                    ['main()', '1', '15.00', '3.00', '1.50', '1.0', '1'],
+                    ['query', '2', '12.00', '9.00', '0.50', '1.0', '1'],
+                ],
+                $this->renderReport(),
+            );
+        } finally {
+            unlink($this->profilesDir . 'run[1]/1792832673.aaaaaaaaaaaaaaaa.application.json');
+            rmdir($this->profilesDir . 'run[1]/');
+        }
+    }
+
+
     public function testShowsOnlyTheHeaderWithoutProfiles(): void
     {
         self::assertSame([self::HEADER], $this->renderReport());

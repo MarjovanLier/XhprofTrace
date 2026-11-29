@@ -115,6 +115,34 @@ final class ProfileCaptureTest extends TestCase
     /**
      * @throws JsonException
      */
+    public function testSavesAProfileWithANameThatIsNotUtf8(): void
+    {
+        // PHP accepts any byte above 0x7f in a function name; a file path in a profile key can hold the same bytes.
+        Trace::enableXhprof();
+        require __DIR__ . '/Fixture/not-utf8-function-name.php';
+        Trace::disableXhprof();
+
+        [$file] = $this->profileFiles($this->profilesDir);
+
+        /**
+         * @var array<string, array<string, int>> $profile
+         */
+        $profile = json_decode((string) file_get_contents($file), true, flags: JSON_THROW_ON_ERROR);
+
+        // The byte that is not UTF-8 is saved as the replacement character.
+        $calls = array_filter(
+            $profile,
+            static fn(string $key): bool => str_ends_with($key, "\\Fixture\\xhprofTraceCaf\u{FFFD}"),
+            ARRAY_FILTER_USE_KEY,
+        );
+
+        self::assertCount(1, $calls);
+    }
+
+
+    /**
+     * @throws JsonException
+     */
     public function testSavesIntoAFolderThatDoesNotExistYet(): void
     {
         $folder = $this->profilesDir . 'new/deeper/';
@@ -169,7 +197,7 @@ final class ProfileCaptureTest extends TestCase
 
         try {
             // The folder already exists, as when a second process created it a moment earlier.
-            (new ReflectionClass(Trace::class))->getMethod('createProfilesDir')->invoke(null);
+            (new ReflectionClass(Trace::class))->getMethod('createProfilesDir')->invoke(null, $this->profilesDir);
 
             // This one must still reach the handler above, so the method put back the handler it replaced.
             trigger_error('after', E_USER_WARNING);
