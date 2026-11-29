@@ -1,10 +1,47 @@
+# PHPStan at its strictest: the highest level, the rules of the next major (bleedingEdge), every optional
+# check on, and every exception checked. phpstan-strict-rules and phpstan-deprecation-rules load through
+# phpstan/extension-installer. Nothing is ignored.
+includes:
+    - vendor/phpstan/phpstan/conf/bleedingEdge.neon
+
 parameters:
     level: max
-    phpVersion: 80100
-    treatPhpDocTypesAsCertain: false
+    # The PHP versions composer.json allows.
+    phpVersion:
+        min: 80400
+        max: 80699
     tipsOfTheDay: false
-    reportWrongPhpDocTypeInVarTag: true
     paths:
         - src
         - tests
-    ignoreErrors:
+    treatPhpDocTypesAsCertain: true
+    reportWrongPhpDocTypeInVarTag: true
+    reportAnyTypeWideningInVarTag: true
+    reportUnmatchedIgnoredErrors: true
+    checkUninitializedProperties: true
+    checkBenevolentUnionTypes: true
+    checkTooWideReturnTypesInProtectedAndPublicMethods: true
+    checkTooWideThrowTypesInProtectedAndPublicMethods: true
+    checkTooWideParameterOutInProtectedAndPublicMethods: true
+    reportPossiblyNonexistentGeneralArrayOffset: true
+    reportPossiblyNonexistentConstantArrayOffset: true
+    reportAlwaysTrueInLastCondition: true
+    checkMissingCallableSignature: true
+    checkImplicitMixed: true
+    checkFunctionNameCase: true
+    checkInternalClassCaseSensitivity: true
+    checkDynamicProperties: true
+    checkStrictPrintfPlaceholderTypes: true
+    reportMaybesInMethodSignatures: true
+    reportMaybesInPropertyPhpDocTypes: true
+    reportStaticMethodSignatures: true
+    rememberPossiblyImpureFunctionValues: false
+    polluteScopeWithLoopInitialAssignments: false
+    polluteScopeWithAlwaysIterableForeach: false
+    exceptions:
+        implicitThrows: false
+        reportUncheckedExceptionDeadCatch: true
+        check:
+            missingCheckedExceptionInThrows: true
+            tooWideThrowType: true
+            tooWideImplicitThrowType: true

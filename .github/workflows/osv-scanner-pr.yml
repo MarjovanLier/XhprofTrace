@@ -16,12 +16,12 @@ permissions:
 
 jobs:
   # The repository commits no composer.lock, so the scan gets one resolved here.
-  # PHP 8.3 resolves symfony/console 7.4 and PHP 8.4 or newer resolves 8.x, so both lines are scanned.
+  # The lowest and the highest supported PHP version can resolve different package versions, so both are scanned.
   resolve-lock:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        php-version: ["8.3", "8.5"]
+        php-version: ["8.4", "8.6"]
     steps:
       - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
@@ -40,7 +40,7 @@ jobs:
     needs: resolve-lock
     strategy:
       matrix:
-        php-version: ["8.3", "8.5"]
+        php-version: ["8.4", "8.6"]
     uses: "google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@v2.7.1"
     with:
       download-artifact: composer-lock-${{ matrix.php-version }}
