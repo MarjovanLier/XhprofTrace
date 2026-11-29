@@ -1,0 +1,94 @@
+# Mago lints and analyses at its strictest. Pint keeps the formatting.
+# The lowest PHP version composer.json allows, so Mago suggests no syntax newer than that.
+php-version = "8.4.0"
+
+[source]
+paths = ["src", "tests"]
+# Read for types only; not linted or analysed.
+includes = ["vendor"]
+
+[formatter]
+# Pint formats this repository, so mago fmt formats nothing.
+excludes = ["**"]
+
+[linter]
+# The WordPress, PSL and framework integrations stay off: their rules ask for packages this library does not use.
+integrations = ["phpunit"]
+
+[linter.rules]
+# Rules that are off by default, all on. Two take a style: the variable on the left, as phpforge also
+# asks, and $this-> for assertions, as Rector's PHPUnit set writes them.
+ambiguous-constant-access = { enabled = true }
+ambiguous-function-call = { enabled = true }
+assertion-style = { style = "this" }
+disallowed-type-instantiation = { enabled = true }
+method-name = { enabled = true }
+missing-docs = { enabled = true }
+no-alternative-syntax = { enabled = true }
+no-array-accumulation-in-loop = { enabled = true }
+no-assign-in-argument = { enabled = true }
+no-dead-store = { enabled = true }
+no-fully-qualified-global-class-like = { enabled = true }
+no-fully-qualified-global-constant = { enabled = true }
+no-fully-qualified-global-function = { enabled = true }
+no-inline = { enabled = true }
+no-is-null = { enabled = true }
+no-iterator-to-array-in-foreach = { enabled = true }
+no-literal-namespace-string = { enabled = true }
+no-negated-ternary = { enabled = true }
+no-null-property-init = { enabled = true }
+no-parameter-shadowing = { enabled = true }
+no-redundant-else = { enabled = true }
+no-redundant-variable = { enabled = true }
+no-short-bool-cast = { enabled = true }
+no-side-effects-with-declarations = { enabled = true }
+no-unused-closure-capture = { enabled = true }
+no-unused-global = { enabled = true }
+no-unused-static = { enabled = true }
+prefer-array-spread = { enabled = true }
+prefer-datetimeimmutable-create-from-timestamp = { enabled = true }
+prefer-early-return = { enabled = true }
+prefer-explode-over-preg-split = { enabled = true }
+prefer-self = { enabled = true }
+prefer-self-return-type = { enabled = true }
+prefer-test-attribute = { enabled = true }
+property-name = { enabled = true }
+redundant-static = { enabled = true }
+require-namespace = { enabled = true }
+sorted-integer-keys = { enabled = true }
+string-style = { enabled = true }
+switch-continue-to-break = { enabled = true }
+variable-name = { enabled = true }
+yoda-conditions = { enabled = true, mode = "deny" }
+
+[analyzer]
+# Every check on, every allowance off, and every finding fails the run.
+minimum-fail-level = "note"
+find-unused-expressions = true
+find-unused-definitions = true
+find-overly-wide-return-types = true
+find-overly-wide-throw-types = true
+find-unused-parameters = true
+analyze-dead-code = true
+memoize-properties = false
+strict-array-index-existence = true
+strict-list-index-checks = true
+check-throws = true
+check-dead-catch = true
+check-throw-type-covariance = true
+check-missing-type-hints = true
+check-closure-missing-type-hints = true
+check-arrow-function-missing-type-hints = true
+check-missing-override = true
+check-property-initialization = true
+check-use-statements = true
+check-experimental = true
+check-name-casing = true
+enforce-class-finality = true
+require-api-or-internal = true
+no-boolean-literal-comparison = true
+trust-existence-checks = false
+allow-array-truthy-operand = false
+allow-operator-overloading = false
+allow-implicit-pipe-callable-types = false
+allow-side-effects-in-conditions = false
