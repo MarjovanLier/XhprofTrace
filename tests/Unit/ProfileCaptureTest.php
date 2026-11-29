@@ -20,6 +20,7 @@ use ReflectionException;
 #[CoversMethod(Trace::class, 'createProfilesDir')]
 #[CoversMethod(Trace::class, 'disableXhprof')]
 #[CoversMethod(Trace::class, 'enableXhprof')]
+#[CoversMethod(Trace::class, 'isPrivateFolder')]
 #[CoversMethod(Trace::class, 'setProfilesDir')]
 final class ProfileCaptureTest extends TestCase
 {
@@ -152,6 +153,32 @@ final class ProfileCaptureTest extends TestCase
         Trace::disableXhprof();
 
         self::assertCount(1, $this->profileFiles($folder));
+        // Only this user may open the folders it made, so other users cannot read the profiles.
+        self::assertSame(0o700, (int) fileperms($this->profilesDir . 'new') & 0o777);
+        self::assertSame(0o700, (int) fileperms($folder) & 0o777);
+    }
+
+
+    /**
+     * @throws ReflectionException
+     */
+    public function testDoesNotTrustAFolderThatIsASymlink(): void
+    {
+        mkdir($this->profilesDir . 'target');
+        // Others may read the folder but not write in it, which is enough, as with a folder made before 0700.
+        chmod($this->profilesDir . 'target', 0o755);
+        symlink($this->profilesDir . 'target', $this->profilesDir . 'link');
+
+        $isPrivateFolder = (new ReflectionClass(Trace::class))->getMethod('isPrivateFolder');
+
+        try {
+            self::assertTrue($isPrivateFolder->invoke(null, $this->profilesDir . 'target/'));
+            // The link could point anywhere, so a folder of this user is not enough.
+            self::assertFalse($isPrivateFolder->invoke(null, $this->profilesDir . 'link/'));
+        } finally {
+            // removeDirectory() follows links, so the link goes first.
+            unlink($this->profilesDir . 'link');
+        }
     }
 
 

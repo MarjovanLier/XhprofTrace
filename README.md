@@ -46,10 +46,13 @@ The library provides the following static methods:
 
 - `setProfilesDir(string $path)`: Sets the folder for the profile files. The default is `xhprof-trace/` in the system
   temp directory (`sys_get_temp_dir()`). Versions up to v1.0.29 used `/var/www/html/profiles/`; set that path to keep
-  reading profiles saved there.
+  reading profiles saved there. On Linux other users share the temp directory, so the default folder is used only
+  when it belongs to the user PHP runs as, is not a symlink, and no other user can write in it; otherwise a warning
+  says so, and nothing is saved or read there. A folder you set is not checked.
 - `enableXhprof()`: Enables XHProf profiling.
 - `disableXhprof()`: Disables XHProf profiling and saves the profiling data to a file in the profiles folder. It
-  creates the folder when it does not exist, and saves nothing when profiling was not enabled.
+  creates the folder when it does not exist, open only to the user PHP runs as, and saves nothing when profiling was
+  not enabled.
 - `displayReportCLI(OutputInterface $output = new ConsoleOutput())`: Displays a table of every profiled function, summed over all saved runs: the number of
   calls, the inclusive and exclusive wall time and the exclusive CPU time in milliseconds, the exclusive memory change
   in kilobytes, and the number of runs. "Exclusive" is the function's own share, without the functions it called. The

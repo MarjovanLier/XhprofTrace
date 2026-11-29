@@ -111,6 +111,10 @@ final class Trace
             self::createProfilesDir($profilesDir);
         }
 
+        if (self::isUnsafeDefaultDir($profilesDir)) {
+            return;
+        }
+
         // The random part keeps two runs in the same second from writing to the same file.
         $filename = $profilesDir . time() . '.' . bin2hex(random_bytes(8)) . self::PROFILE_FILE_SUFFIX;
         // Keys hold function names and file paths, which can contain bytes that are not UTF-8;
@@ -131,7 +135,56 @@ final class Trace
 
 
     /**
-     * Creates the profiles directory.
+     * Whether the default folder must be left alone; when it must, a warning says why.
+     *
+     * On Linux every user shares the system temp directory, so another user could make the default folder
+     * first and read each profile saved in it, or make it a symlink to somewhere else. A folder set with
+     * setProfilesDir() is the caller's choice and is not checked.
+     */
+    private static function isUnsafeDefaultDir(string $profilesDir): bool
+    {
+        if (self::$profilesDir !== null || self::isPrivateFolder($profilesDir)) {
+            return false;
+        }
+
+        trigger_error(
+            $profilesDir . ' is not a private folder of this user, so XhprofTrace neither saves nor reads profiles there.',
+            E_USER_WARNING,
+        );
+
+        return true;
+    }
+
+
+    /**
+     * Whether the folder is a real folder that belongs to the user this process runs as, and only that user
+     * can write in it.
+     */
+    private static function isPrivateFolder(string $folder): bool
+    {
+        // With the closing slash, is_link() would look at the folder the link points to.
+        $folder = rtrim($folder, '/');
+
+        // tmpfile() makes a file this process owns, which gives the user it runs as without ext-posix.
+        $probe = tmpfile();
+
+        if ($probe === false) {
+            return false;
+        }
+
+        $probeStat = fstat($probe);
+        $permissions = fileperms($folder);
+
+        return $probeStat !== false
+            && !is_link($folder)
+            && fileowner($folder) === $probeStat['uid']
+            && $permissions !== false
+            && ($permissions & 0o022) === 0;
+    }
+
+
+    /**
+     * Creates the profiles directory, open to the user this process runs as only.
      *
      * Two processes can find the directory missing at the same moment. The one that loses the race gets a
      * "File exists" warning from mkdir(), which frameworks often turn into an exception; that warning alone
@@ -140,7 +193,7 @@ final class Trace
     private static function createProfilesDir(string $profilesDir): void
     {
         set_error_handler(static fn(): bool => is_dir($profilesDir));
-        mkdir($profilesDir, recursive: true);
+        mkdir($profilesDir, 0o700, true);
         restore_error_handler();
     }
 
@@ -202,7 +255,7 @@ final class Trace
     {
         $profilesDir = self::profilesDir();
 
-        if (!is_dir($profilesDir)) {
+        if (!is_dir($profilesDir) || self::isUnsafeDefaultDir($profilesDir)) {
             return [];
         }
 

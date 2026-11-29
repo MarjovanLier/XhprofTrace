@@ -158,6 +158,26 @@ final class DisplayReportCliTest extends TestCase
     }
 
 
+    /**
+     * @throws JsonException
+     */
+    public function testReadsAFolderTheCallerSetEvenWhenOthersCanWriteIt(): void
+    {
+        // Only the shared default folder is checked; a folder the caller set is the caller's choice.
+        chmod($this->profilesDir, 0o777);
+        $this->writeProfile('1792832673.aaaaaaaaaaaaaaaa.application.json', self::SECOND_RUN);
+
+        self::assertSame(
+            [
+                self::HEADER,
+                ['main()', '1', '15.00', '3.00', '1.50', '1.0', '1'],
+                ['query', '2', '12.00', '9.00', '0.50', '1.0', '1'],
+            ],
+            $this->renderReport(),
+        );
+    }
+
+
     public function testShowsOnlyTheHeaderWithoutProfiles(): void
     {
         self::assertSame([self::HEADER], $this->renderReport());
