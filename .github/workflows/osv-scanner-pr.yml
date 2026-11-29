@@ -1,7 +1,9 @@
+---
 name: OSV-Scanner PR Scan
 
-# Change "main" to your default branch if you use a different name, i.e. "master"
-on:
+# Change "main" to your default branch if you use a different name, such as
+# "master".
+"on":
   pull_request:
     branches: [main]
   merge_group:
@@ -15,8 +17,9 @@ permissions:
   actions: read
 
 jobs:
-  # The repository commits no composer.lock, so the scan gets one resolved here.
-  # The lowest and the highest supported PHP version can resolve different package versions, so both are scanned.
+  # The repository commits no composer.lock, so the scan gets one resolved
+  # here. The lowest and the highest supported PHP version can resolve
+  # different package versions, so both are scanned.
   resolve-lock:
     runs-on: ubuntu-latest
     strategy:
@@ -28,7 +31,8 @@ jobs:
         with:
           php-version: ${{ matrix.php-version }}
           extensions: ast, pcntl, xdebug, xhprof
-      # Only the lock file is needed; the post-update scripts audit installed packages and fail without them.
+      # Only the lock file is needed; the post-update scripts audit installed
+      # packages and fail without them.
       - run: composer update --no-install --no-scripts --no-progress
       - uses: actions/upload-artifact@v7
         with:
@@ -41,7 +45,8 @@ jobs:
     strategy:
       matrix:
         php-version: ["8.4", "8.6"]
-    uses: "google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@v2.7.1"
+    uses: "google/osv-scanner-action/.github/workflows/\
+      osv-scanner-reusable.yml@v2.7.1"
     with:
       download-artifact: composer-lock-${{ matrix.php-version }}
       matrix-property: php-${{ matrix.php-version }}-

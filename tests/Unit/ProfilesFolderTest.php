@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarjovanLier\XhprofTrace;
 
-use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Exception;
@@ -37,25 +36,12 @@ use const GLOB_NOSORT;
 #[CoversClass(ProfilesFolder::class)]
 final class ProfilesFolderTest extends TestCase
 {
+    use TemporaryFolderTrait;
+
     /**
      * The figures of one call as xhprof records them.
      */
     private const array CALL = ['ct' => 1, 'wt' => 10, 'cpu' => 8, 'mu' => 0, 'pmu' => 0];
-
-    /**
-     * The folder of this test, made on first use.
-     */
-    private ?TemporaryFolder $temporaryFolder = null;
-
-
-    /**
-     * Removes the folder of this test.
-     */
-    #[Override]
-    protected function tearDown(): void
-    {
-        $this->temporaryFolder?->remove();
-    }
 
 
     /**
@@ -214,18 +200,6 @@ final class ProfilesFolderTest extends TestCase
         );
         // mkdir()'s own warning was held back, so PHP's handler never saw it.
         $this->assertNull(error_get_last());
-    }
-
-
-    /**
-     * Returns the folder of this test, and makes it on first use.
-     *
-     * @throws RandomException When the folder cannot be named.
-     * @throws RuntimeException When the folder cannot be created.
-     */
-    private function folder(): TemporaryFolder
-    {
-        return $this->temporaryFolder ??= new TemporaryFolder();
     }
 
 

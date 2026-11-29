@@ -1,17 +1,17 @@
+FROM mlocati/php-extension-installer:2 AS extension-installer
+
+FROM composer:2 AS composer
+
 FROM php:8.4-cli-alpine
 
-# Install system dependencies; the build tools are only needed by pecl and are removed afterwards.
-# The upgrade applies Alpine security fixes that are newer than the base image.
-RUN set -eux; apk upgrade --no-cache \
-        && apk add --no-cache zip \
-        && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS linux-headers \
-        && pecl install ast xdebug xhprof \
-        && docker-php-ext-install pcntl \
-        && docker-php-ext-enable ast xdebug xhprof \
-        && apk del .build-deps \
-        && rm -rf /tmp/* /tmp/pear ~/.pearrc
+COPY --from=extension-installer /usr/bin/install-php-extensions /usr/local/bin/
 
-# Install Composer
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+# The upgrade applies Alpine security fixes that are newer than the base image.
+# install-php-extensions adds and removes the build tools itself, and the zip
+# extension lets Composer unpack its downloads.
+RUN set -eux; apk upgrade --no-cache \
+        && install-php-extensions ast pcntl xdebug xhprof zip
+
+COPY --from=composer /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www
