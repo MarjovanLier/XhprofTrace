@@ -1,0 +1,8 @@
+---
+# PHPMD parses through pdepend, whose default file cache in ~/.cache/pdepend
+# is shared by every project and names any input read from stdin
+# "php://stdin". An editor integration that pipes a file to PHPMD could then
+# get another project's results, so pdepend keeps its cache in memory.
+pdepend:
+  cache:
+    driver: memory
